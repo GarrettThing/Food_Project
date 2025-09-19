@@ -29,6 +29,10 @@ class DataVisualizer3d:
         self.count = 0
 
     def set_axis_labels(self, x_label:str, y_label:str, z_label:str):
+        """
+
+        :rtype: object
+        """
         self.ax.set_xlabel(x_label)
         self.ax.set_ylabel(y_label)
         self.ax.set_zlabel(z_label)
@@ -76,7 +80,7 @@ class DataVisualizer3d:
         """
         self.callback_function = func
 
-    def add_data_point(self, position: Tuple[int, int, int]|List[int], color_index:int = 0):
+    def add_data_point(self, position: Tuple[float,float,float]|List[int], color_index:int = 0):
         """
         add a dot on the graph at the given coordinates and the color that is at color_index in the color list. If
         color_index == -1 or is larger than the list length, adds a new color to the list and uses that.

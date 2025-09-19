@@ -1,3 +1,5 @@
+from numpy.f2py.auxfuncs import throw_error
+
 from DataVisualizer3D import DataVisualizer3d
 import csv
 import random
@@ -11,36 +13,75 @@ class DataManager:
         #        data points being added is shown below. (Feel free to delete these examples when you are adding yours.)
         data_set = []
         with open('food.csv', newline='') as csvfile:
-            spamreader = csv.reader(csvfile, delimiter=',', quotechar='"')
-            for row in spamreader:
+            csvreader = csv.reader(csvfile, delimiter=',', quotechar='"')
+            for row in csvreader:
                 data_set.append(row)
                 # print(', '.join(row))
-        data_set_k = 500
+
+
+        # chooses axis for any value with floats or integers (doesn't work with strings for obvious reasons)
+        # some common choices for axes include: Carbohydrates are 7; Fiber is 10;
+        #  Protein is 17; Total sugar is 22; Calcium is 33
+        # you can find the rest of the values by counting the index of labels in line 1 of food.csv
+        x_axes = 7
+        y_axes = 17
+        z_axes = 22
+        print("axes based on: " + (str(data_set[0][x_axes].replace("Data.","")))
+                                + ", " + (str(data_set[0][y_axes].replace("Data.","")))
+                                + ", " + (str(data_set[0][z_axes].replace("Data.",""))))
+
+        self.dv3.set_axis_labels(data_set[0][x_axes],
+                                 data_set[0][y_axes],
+                                 data_set[0][z_axes])
+
+
+        # data_set_k decides how many random different food items you pull out of the file,
+        # if you set it to 7413 it'll get all the data points, if you set more it'll make an error.
+        # I still wouldn't try anything at or above 500 because that is a LOT of data and it is slow
+        data_set_k = 501
         used_data = []
         i = 0
+        if data_set_k > 7413:
+            raise Exception("data_set_k is higher than the number of available data points")
+
+        mean_x = 0
+        mean_y = 0
+        mean_z = 0
         while i < data_set_k:
-            random_index = random.randint(2,7414)
+            random_index = random.randint(1,7413)
             for data in used_data:
-                if data[2] == data_set[random_index][2]:
+                if int(data[2]) == int(data_set[random_index][2]):
                     break
             else:
                 used_data.append(data_set[random_index])
+                self.dv3.add_data_point((float(used_data[-1][x_axes]),
+                                         float(used_data[-1][y_axes]),
+                                         float(used_data[-1][z_axes])))
+                mean_x += float(used_data[-1][x_axes])
+                mean_y += float(used_data[-1][y_axes])
+                mean_z += float(used_data[-1][z_axes])
                 i += 1
 
-        self.dv3.add_data_point((100, 100, 50), 0)
-        self.dv3.add_data_point((200, 100, 150), 1)
-        self.dv3.add_data_point((200, 200, 75), 0)
-        self.dv3.add_data_point((30, 30, 200), -1)
+        # getting mean of each axes and "balancing" them to allow spherical attractors,
+        # each balanced_n will be multiplied by each data point's n axis to make the varied data sizes more uniform
+        mean_x /= data_set_k
+        mean_y /= data_set_k
+        mean_z /= data_set_k
+        largest_mean = max(mean_x,mean_y,mean_z)
+
+        balanced_x = largest_mean/mean_x
+        balanced_y = largest_mean/mean_y
+        balanced_z = largest_mean/mean_z
+        print("balanced_x = " + str(balanced_x) +
+              " balanced_y = " + str(balanced_y) +
+              " balanced_z = " + str(balanced_z))
+
 
         # note: this is how you'll be changing the color of a data point.
         self.dv3.update_data_point_at_index_to_color(0, 2)
 
         # TODO: here is where you should add the attractors that you wish to display (if any). These attractors have
-        #       windows aroudn them, with a radius set in DataVisualizer3d.
-
-
-        self.dv3.add_attractor((300, 100, 150))
-        self.dv3.add_attractor((40, 300, 300))
+        #       windows around them, with a radius set in DataVisualizer3d.
 
         self.iteration_counter = 0
 
