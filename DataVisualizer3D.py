@@ -117,7 +117,7 @@ class DataVisualizer3d:
         self.attractors.append(tuple(position))
         self.setup_attractor_collections()
 
-    def set_attractor_position(self, attractor_index, new_position:List[int]|Tuple[int, int, int, int]):
+    def set_attractor_position(self, attractor_index, new_position:List[int]|Tuple[int, int, int]):
         """
         alters the position of the attractor at the given index to a new (x, y) value
         :param attractor_index: the index of the attractor in the list

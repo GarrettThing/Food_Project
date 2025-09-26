@@ -1,3 +1,6 @@
+import math
+from os.path import curdir
+
 from numpy.f2py.auxfuncs import throw_error
 
 from DataVisualizer3D import DataVisualizer3d
@@ -23,58 +26,71 @@ class DataManager:
         # some common choices for axes include: Carbohydrates are 7; Fiber is 10;
         #  Protein is 17; Total sugar is 22; Calcium is 33
         # you can find the rest of the values by counting the index of labels in line 1 of food.csv
-        x_axes = 7
-        y_axes = 17
-        z_axes = 22
-        print("axes based on: " + (str(data_set[0][x_axes].replace("Data.","")))
-                                + ", " + (str(data_set[0][y_axes].replace("Data.","")))
-                                + ", " + (str(data_set[0][z_axes].replace("Data.",""))))
+        self.x_axis = 7
+        self.y_axis = 17
+        self.z_axis = 22
+        print("axes based on: " + (str(data_set[0][self.x_axis].replace("Data.","")))
+                                + ", " + (str(data_set[0][self.y_axis].replace("Data.","")))
+                                + ", " + (str(data_set[0][self.z_axis].replace("Data.",""))))
 
-        self.dv3.set_axis_labels(data_set[0][x_axes],
-                                 data_set[0][y_axes],
-                                 data_set[0][z_axes])
+        self.dv3.set_axis_labels(data_set[0][self.x_axis],
+                                 data_set[0][self.y_axis],
+                                 data_set[0][self.z_axis])
 
 
         # data_set_k decides how many random different food items you pull out of the file,
         # if you set it to 7413 it'll get all the data points, if you set more it'll make an error.
         # I still wouldn't try anything at or above 500 because that is a LOT of data and it is slow
-        data_set_k = 501
-        used_data = []
+        data_set_k = 50
+        self.used_data = []
         i = 0
         if data_set_k > 7413:
             raise Exception("data_set_k is higher than the number of available data points")
 
+        # A few pieces of information we are grabbing now instead of looping back through the entire list later on.
         mean_x = 0
         mean_y = 0
         mean_z = 0
+
+        max_x = 0
+        max_y = 0
+        max_z = 0
+
         while i < data_set_k:
             random_index = random.randint(1,7413)
-            for data in used_data:
-                if int(data[2]) == int(data_set[random_index][2]):
+            data_to_add = data_set[random_index]
+            for data in self.used_data:
+                if int(data[2]) == int(data_to_add[2]):
                     break
             else:
-                used_data.append(data_set[random_index])
-                self.dv3.add_data_point((float(used_data[-1][x_axes]),
-                                         float(used_data[-1][y_axes]),
-                                         float(used_data[-1][z_axes])))
-                mean_x += float(used_data[-1][x_axes])
-                mean_y += float(used_data[-1][y_axes])
-                mean_z += float(used_data[-1][z_axes])
+                self.used_data.append(data_to_add)
+                self.dv3.add_data_point((float(data_to_add[self.x_axis]),
+                                         float(data_to_add[self.y_axis]),
+                                         float(data_to_add[self.z_axis])))
+                mean_x += float(data_to_add[self.x_axis])
+                mean_y += float(data_to_add[self.y_axis])
+                mean_z += float(data_to_add[self.z_axis])
+
+                max_x = max(max_x, float(data_to_add[self.x_axis]))
+                max_y = max(max_y, float(data_to_add[self.y_axis]))
+                max_z = max(max_z, float(data_to_add[self.z_axis]))
                 i += 1
 
-        # getting mean of each axes and "balancing" them to allow spherical attractors,
+        # getting mean of each axis and "balancing" them to allow spherical attractors,
         # each balanced_n will be multiplied by each data point's n axis to make the varied data sizes more uniform
         mean_x /= data_set_k
         mean_y /= data_set_k
         mean_z /= data_set_k
         largest_mean = max(mean_x,mean_y,mean_z)
 
-        balanced_x = largest_mean/mean_x
-        balanced_y = largest_mean/mean_y
-        balanced_z = largest_mean/mean_z
-        print("balanced_x = " + str(balanced_x) +
-              " balanced_y = " + str(balanced_y) +
-              " balanced_z = " + str(balanced_z))
+        self.balanced_x = largest_mean/mean_x
+        self.balanced_y = largest_mean/mean_y
+        self.balanced_z = largest_mean/mean_z
+        print("balanced_x = " + str(self.balanced_x) +
+              " balanced_y = " + str(self.balanced_y) +
+              " balanced_z = " + str(self.balanced_z))
+
+
 
 
         # note: this is how you'll be changing the color of a data point.
@@ -83,7 +99,31 @@ class DataManager:
         # TODO: here is where you should add the attractors that you wish to display (if any). These attractors have
         #       windows around them, with a radius set in DataVisualizer3d.
 
+        attractor_count_per_axes = 3
+        x_div = max_x/attractor_count_per_axes
+        y_div = max_y/attractor_count_per_axes
+        z_div = max_z/attractor_count_per_axes
+        for x in range(attractor_count_per_axes):
+            for y in range(attractor_count_per_axes):
+                for z in range(attractor_count_per_axes):
+                    self.dv3.add_attractor([random.randint(int(x*x_div),int((x+1)*x_div)),
+                                            random.randint(int(y*y_div),int((y+1)*y_div)),
+                                            random.randint(int(z*z_div),int((z+1)*z_div))])
+
+        self.att_radius = max(max_x,max_y,max_z)/attractor_count_per_axes * .5 *(min(50/data_set_k,1.5))
+
         self.iteration_counter = 0
+
+    def balanced_dist(self,attractor:list, data_point_2:list)-> float:
+        x_dist = attractor[0] - float(data_point_2[self.x_axis])
+        y_dist = attractor[1] - float(data_point_2[self.y_axis])
+        z_dist = attractor[2] - float(data_point_2[self.z_axis])
+        return math.sqrt(((x_dist*self.balanced_x)**2) +
+                         ((y_dist*self.balanced_y)**2) +
+                         ((z_dist*self.balanced_z)**2))
+
+    def within_radius(self,attractor:list, data_point:list)-> bool:
+        return self.balanced_dist(attractor,data_point) < self.att_radius
 
     def start(self):
         # Tell the visualizer what method should be called each time it is about to update the graph.
@@ -92,6 +132,8 @@ class DataManager:
         # Tell the visualizer to begin animating.
         ani = self.dv3.start_animation()
 
+
+
     def iterate_loop(self):
         """
         This method gets called over and over again by the animation loop.
@@ -99,6 +141,36 @@ class DataManager:
         """
         print(self.iteration_counter)
         self.iteration_counter += 1
+
+        scoot = max(10-self.iteration_counter,1)
+
+        for i in range(len(self.dv3.attractors)):
+            #list of values for # of points within radius, x, y, and z
+            #this first should be replaced instantly by any of the 27 attempted attractors
+            best_att = (-1,0,0,0)
+
+            #the original attractor
+            attractor = self.dv3.attractors[i]
+            for x in range(-1,2):
+                for y in range(-1,2):
+                    for z in range(-1,2):
+
+                        cur_att = [0,
+                                   attractor[0] + (x*scoot),
+                                   attractor[1] + (y*scoot),
+                                   attractor[2] + (z*scoot)]
+
+                        for data in self.used_data:
+                            if self.within_radius(
+                                    [cur_att[1],cur_att[2],cur_att[3]],
+                                    data):
+                                cur_att[0] += 1
+                        if cur_att[0] > best_att[0]:
+                            best_att = cur_att
+            #if (best_att[1]+best_att[2]+best_att[3]) == self.dv3.attractors[i]:
+                if best_att[0] < 0:
+                    self.dv3.remove_attractor_at_index(i)
+            self.dv3.set_attractor_position(i,(best_att[1],best_att[2],best_att[3]))
 
         # TODO: here is where you will execute a step of your algorithm.
 
