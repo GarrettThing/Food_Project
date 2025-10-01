@@ -2,6 +2,7 @@ import math
 from os.path import curdir
 
 from numpy.f2py.auxfuncs import throw_error
+from sqlalchemy.testing.exclusions import closed
 
 from DataVisualizer3D import DataVisualizer3d
 import csv
@@ -99,14 +100,18 @@ class DataManager:
         # TODO: here is where you should add the attractors that you wish to display (if any). These attractors have
         #       windows around them, with a radius set in DataVisualizer3d.
 
-        attractor_count_per_axes = 3
+        attractor_count_per_axes = 2
         x_div = max_x/attractor_count_per_axes
         y_div = max_y/attractor_count_per_axes
         z_div = max_z/attractor_count_per_axes
+        self.attractors = []
         for x in range(attractor_count_per_axes):
             for y in range(attractor_count_per_axes):
                 for z in range(attractor_count_per_axes):
                     self.dv3.add_attractor([random.randint(int(x*x_div),int((x+1)*x_div)),
+                                            random.randint(int(y*y_div),int((y+1)*y_div)),
+                                            random.randint(int(z*z_div),int((z+1)*z_div))])
+                    self.attractors.append([random.randint(int(x*x_div),int((x+1)*x_div)),
                                             random.randint(int(y*y_div),int((y+1)*y_div)),
                                             random.randint(int(z*z_div),int((z+1)*z_div))])
 
@@ -143,14 +148,17 @@ class DataManager:
         self.iteration_counter += 1
 
         scoot = max(10-self.iteration_counter,1)
+        i = 0
+        stuck = 0
+        while i < len(self.attractors):
 
-        for i in range(len(self.dv3.attractors)):
-            #list of values for # of points within radius, x, y, and z
-            #this first should be replaced instantly by any of the 27 attempted attractors
-            best_att = (-1,0,0,0)
+            #the original attractor, setting the base best as the original
+            attractor = self.attractors[i]
+            best_att = [0, attractor[0], attractor[1], attractor[2]]
+            for data in self.used_data:
+                if self.within_radius([attractor[0], attractor[1], attractor[2]], data):
+                    best_att[0] += 1
 
-            #the original attractor
-            attractor = self.dv3.attractors[i]
             for x in range(-1,2):
                 for y in range(-1,2):
                     for z in range(-1,2):
@@ -167,11 +175,34 @@ class DataManager:
                                 cur_att[0] += 1
                         if cur_att[0] > best_att[0]:
                             best_att = cur_att
-            #if (best_att[1]+best_att[2]+best_att[3]) == self.dv3.attractors[i]:
-                if best_att[0] < 0:
-                    self.dv3.remove_attractor_at_index(i)
-            self.dv3.set_attractor_position(i,(best_att[1],best_att[2],best_att[3]))
 
+            if best_att[0] <= 0:
+                self.dv3.remove_attractor_at_index(i)
+                self.attractors.pop(i)
+                i -= 1
+
+            if (best_att[1] + best_att[2] + best_att[3]) == self.attractors[i]:
+                stuck += 1
+
+            self.dv3.set_attractor_position(i,[best_att[1],best_att[2],best_att[3]])
+            i += 1
+
+        # Attempt at color:
+        #
+        # for data in range(len(self.used_data)):
+        #
+        #     closest_att_dist = 10000000000
+        #     closest_index = -1
+        #     for attractors in range(len(self.attractors)):
+        #         cur_dist = self.balanced_dist(list(self.attractors[attractors]), self.used_data[data])
+        #         if closest_att_dist > cur_dist:
+        #             closest_att_dist = cur_dist
+        #             closest_index = attractors
+        #     print("attractor index chosen: " + str(closest_index))
+        #     self.dv3.update_data_point_at_index_to_color(data, closest_index)
+        # print("# of attractors: " + str(len(self.attractors)))
+        if stuck == len(self.attractors) and scoot == 1:
+            pass
         # TODO: here is where you will execute a step of your algorithm.
 
 if __name__ == "__main__":
